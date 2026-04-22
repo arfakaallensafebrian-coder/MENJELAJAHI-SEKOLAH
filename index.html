@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jelajah Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1e293b; color: white; touch-action: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #game-container { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        canvas { background-color: #f1f5f9; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border-radius: 8px; max-width: 100%; max-height: 80vh; }
+        .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #333; padding: 24px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); text-align: center; z-index: 50; display: none; width: 90%; max-width: 400px; }
+        .btn { padding: 10px 20px; margin: 8px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-blue { background-color: #3b82f6; color: white; }
+        .btn-blue:hover { background-color: #2563eb; }
+        .btn-green { background-color: #10b981; color: white; }
+        .btn-green:hover { background-color: #059669; }
+        .btn-red { background-color: #ef4444; color: white; }
+        .btn-red:hover { background-color: #dc2626; }
+        
+        #ui-bar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 20px; display: flex; gap: 20px; font-weight: bold; z-index: 10; font-size: 1.1rem; }
+        
+        /* Mobile Controls */
+        #mobile-controls { position: absolute; bottom: 20px; width: 100%; display: none; justify-content: space-between; padding: 0 30px; z-index: 10; box-sizing: border-box; }
+        .d-pad { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 5px; }
+        .d-btn { background: rgba(255,255,255,0.3); border: 2px solid white; border-radius: 10px; color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; user-select: none; }
+        .d-btn:active { background: rgba(255,255,255,0.6); }
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 3; }
+        #btn-action { width: 70px; height: 70px; border-radius: 35px; background: rgba(59, 130, 246, 0.7); border: 2px solid white; color: white; font-weight: bold; display: flex; align-items: center; justify-content: center; align-self: flex-end; margin-bottom: 10px; user-select: none; }
+        #btn-action:active { background: rgba(59, 130, 246, 1); }
+        
+        @media (max-width: 768px) {
+            #mobile-controls { display: flex; }
+            canvas { max-height: 60vh; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-bar" style="display: none;">
+        <div>📍 <span id="ui-room">Lorong</span></div>
+        <div>⭐ Skor: <span id="ui-score" class="text-yellow-400">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div class="d-pad">
+            <div class="d-btn" id="btn-up">⬆️</div>
+            <div class="d-btn" id="btn-left">⬅️</div>
+            <div class="d-btn" id="btn-right">➡️</div>
+            <div class="d-btn" id="btn-down">⬇️</div>
+        </div>
+        <div id="btn-action">AKSI</div>
+    </div>
+
+    <!-- Start Modal -->
+    <div id="modal-start" class="modal" style="display: block;">
+        <h1 class="text-2xl font-bold mb-2 text-blue-600">🎮 Jelajah Sekolah</h1>
+        <p class="mb-4 text-sm text-gray-600">Jadilah Siswa Terbaik! Jelajahi sekolah, temukan ruang Kelas, Perpustakaan, dan Kantin untuk menyelesaikan misi.</p>
+        <p class="mb-4 text-xs font-bold bg-gray-100 p-2 rounded">Gunakan Panah (Keyboard) atau Tombol di layar untuk bergerak. Tekan SPASI atau AKSI untuk berinteraksi.</p>
+        <button class="btn btn-blue w-full" onclick="startGame()">Mulai Main</button>
+    </div>
+
+    <!-- Mission Modals -->
+    <!-- Kelas -->
+    <div id="modal-kelas" class="modal">
+        <h2 class="text-xl font-bold mb-2">🏫 Misi Kelas</h2>
+        <p class="mb-4">Guru Matematika memberimu soal kuis!</p>
+        <p class="text-lg font-bold mb-4 bg-gray-200 p-2 rounded">Berapa hasil dari 8 x 7?</p>
+        <div class="flex flex-col gap-2">
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black" onclick="answerMission('kelas', false)">48</button>
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black" onclick="answerMission('kelas', true)">56</button>
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black" onclick="answerMission('kelas', false)">64</button>
+        </div>
+    </div>
+
+    <!-- Perpustakaan -->
+    <div id="modal-perpus" class="modal">
+        <h2 class="text-xl font-bold mb-2">📚 Misi Perpustakaan</h2>
+        <p class="mb-4">Bantu pustakawan mencari "Buku Sejarah Indonesia".</p>
+        <p class="text-sm italic mb-4">Petunjuk: Bukunya bersampul warna Coklat.</p>
+        <div class="flex justify-center gap-4">
+            <button class="btn text-white" style="background-color: #ef4444;" onclick="answerMission('perpus', false)">Buku Merah</button>
+            <button class="btn text-white" style="background-color: #8b4513;" onclick="answerMission('perpus', true)">Buku Coklat</button>
+            <button class="btn text-white" style="background-color: #3b82f6;" onclick="answerMission('perpus', false)">Buku Biru</button>
+        </div>
+    </div>
+
+    <!-- Kantin -->
+    <div id="modal-kantin" class="modal">
+        <h2 class="text-xl font-bold mb-2">🍱 Misi Kantin</h2>
+        <p class="mb-4">Waktunya istirahat! Pilih menu makanan yang paling sehat untuk menambah energimu.</p>
+        <div class="flex flex-col gap-2">
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black flex items-center justify-center gap-2" onclick="answerMission('kantin', true)">🍏 Nasi, Ikan & Sayur</button>
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black flex items-center justify-center gap-2" onclick="answerMission('kantin', false)">🍟 Gorengan & Minuman Manis</button>
+            <button class="btn bg-gray-200 hover:bg-gray-300 text-black flex items-center justify-center gap-2" onclick="answerMission('kantin', false)">🍜 Mie Instan Double</button>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" class="absolute top-20 bg-white text-black px-6 py-3 rounded-full font-bold shadow-lg transition-opacity duration-300 opacity-0 pointer-events-none z-50">
+        Pesan
+    </div>
+
+    <!-- Game Over / Win -->
+    <div id="modal-win" class="modal">
+        <h1 class="text-3xl font-bold mb-2 text-yellow-500">🏆 SELAMAT!</h1>
+        <p class="mb-4">Kamu telah menyelesaikan semua misi dan mengumpulkan <span id="final-score"></span> poin.</p>
+        <p class="mb-6 font-bold text-green-600">Gelar: SISWA TERBAIK 🌟</p>
+        <button class="btn btn-blue w-full" onclick="location.reload()">Main Lagi</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Game State
+    let state = 'START'; // START, PLAYING, MINIGAME, WIN
+    let score = 0;
+    let currentRoom = 'Lorong';
+    
+    // Mission Tracker
+    const missions = {
+        kelas: { done: false, name: 'Kuis Kelas' },
+        perpus: { done: false, name: 'Cari Buku' },
+        kantin: { done: false, name: 'Makan Sehat' }
+    };
+
+    // Player Object
+    const player = {
+        x: 400, y: 250, size: 30, speed: 4,
+        dx: 0, dy: 0,
+        emoji: '🧑‍🎓'
+    };
+
+    // Input Handling
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, Space: false };
+
+    window.addEventListener('keydown', (e) => {
+        if(keys.hasOwnProperty(e.code)) keys[e.code] = true;
+        if(e.code === 'Space' && state === 'PLAYING') tryInteract();
+    });
+    window.addEventListener('keyup', (e) => {
+        if(keys.hasOwnProperty(e.code)) keys[e.code] = false;
+    });
+
+    // Mobile Input
+    const bindTouch = (id, key) => {
+        const el = document.getElementById(id);
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+        el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+    };
+    bindTouch('btn-up', 'ArrowUp');
+    bindTouch('btn-down', 'ArrowDown');
+    bindTouch('btn-left', 'ArrowLeft');
+    bindTouch('btn-right', 'ArrowRight');
+    
+    document.getElementById('btn-action').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if(state === 'PLAYING') tryInteract();
+    });
+
+    // Maps Data
+    const maps = {
+        Lorong: {
+            bg: '#cbd5e1',
+            walls: [
+                {x: 0, y: 0, w: 800, h: 50, color: '#475569'}, // Top wall
+                {x: 0, y: 450, w: 800, h: 50, color: '#475569'}, // Bottom wall
+            ],
+            doors: [
+                {x: 100, y: 40, w: 60, h: 20, target: 'Kelas', color: '#8b4513', label: 'Kelas'},
+                {x: 370, y: 40, w: 60, h: 20, target: 'Perpustakaan', color: '#8b4513', label: 'Perpus'},
+                {x: 640, y: 40, w: 60, h: 20, target: 'Kantin', color: '#8b4513', label: 'Kantin'}
+            ],
+            interacts: [],
+            spawn: {x: 400, y: 250}
+        },
+        Kelas: {
+            bg: '#fef08a',
+            walls: [
+                {x: 0, y: 0, w: 800, h: 50, color: '#a16207'},
+                {x: 100, y: 150, w: 150, h: 50, color: '#ca8a04'}, // Meja
+                {x: 350, y: 150, w: 150, h: 50, color: '#ca8a04'},
+                {x: 600, y: 150, w: 150, h: 50, color: '#ca8a04'},
+            ],
+            doors: [
+                {x: 370, y: 480, w: 60, h: 20, target: 'Lorong', color: '#8b4513', label: 'Keluar'}
+            ],
+            interacts: [
+                {x: 380, y: 60, w: 40, h: 40, type: 'kelas', emoji: '👩‍🏫', label: 'Guru'}
+            ],
+            spawn: {x: 400, y: 400}
+        },
+        Perpustakaan: {
+            bg: '#e0f2fe',
+            walls: [
+                {x: 0, y: 0, w: 800, h: 50, color: '#0369a1'},
+                {x: 100, y: 100, w: 50, h: 200, color: '#0ea5e9'}, // Rak buku
+                {x: 250, y: 100, w: 50, h: 200, color: '#0ea5e9'},
+                {x: 650, y: 100, w: 50, h: 200, color: '#0ea5e9'},
+            ],
+            doors: [
+                {x: 370, y: 480, w: 60, h: 20, target: 'Lorong', color: '#8b4513', label: 'Keluar'}
+            ],
+            interacts: [
+                {x: 450, y: 150, w: 40, h: 40, type: 'perpus', emoji: '📚', label: 'Rak Khusus'}
+            ],
+            spawn: {x: 400, y: 400}
+        },
+        Kantin: {
+            bg: '#fce7f3',
+            walls: [
+                {x: 0, y: 0, w: 800, h: 50, color: '#be185d'},
+                {x: 200, y: 200, w: 100, h: 100, color: '#f472b6', isRound: true}, // Meja bundar
+                {x: 500, y: 200, w: 100, h: 100, color: '#f472b6', isRound: true},
+            ],
+            doors: [
+                {x: 370, y: 480, w: 60, h: 20, target: 'Lorong', color: '#8b4513', label: 'Keluar'}
+            ],
+            interacts: [
+                {x: 100, y: 60, w: 40, h: 40, type: 'kantin', emoji: '👨‍🍳', label: 'Ibu Kantin'}
+            ],
+            spawn: {x: 400, y: 400}
+        }
+    };
+
+    // Core Functions
+    function startGame() {
+        document.getElementById('modal-start').style.display = 'none';
+        document.getElementById('ui-bar').style.display = 'flex';
+        state = 'PLAYING';
+        gameLoop();
+    }
+
+    function changeRoom(newRoom) {
+        currentRoom = newRoom;
+        player.x = maps[newRoom].spawn.x;
+        player.y = maps[newRoom].spawn.y;
+        document.getElementById('ui-room').innerText = newRoom;
+        keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false; // reset input
+    }
+
+    function showNotification(text, isGood = true) {
+        const notif = document.getElementById('notification');
+        notif.innerText = text;
+        notif.style.color = isGood ? '#15803d' : '#b91c1c';
+        notif.style.border = `2px solid ${isGood ? '#15803d' : '#b91c1c'}`;
+        notif.style.opacity = '1';
+        setTimeout(() => { notif.style.opacity = '0'; }, 2500);
+    }
+
+    function tryInteract() {
+        const map = maps[currentRoom];
+        const hitBox = { x: player.x, y: player.y, w: player.size, h: player.size };
+
+        // Check interacts
+        for (let obj of map.interacts) {
+            if (checkCollision(hitBox, obj)) {
+                if (missions[obj.type].done) {
+                    showNotification("Misi ini sudah selesai!");
+                } else {
+                    state = 'MINIGAME';
+                    document.getElementById(`modal-${obj.type}`).style.display = 'block';
+                }
+                return; // Stop checking
+            }
+        }
+    }
+
+    function answerMission(type, isCorrect) {
+        document.getElementById(`modal-${type}`).style.display = 'none';
+        state = 'PLAYING';
+
+        if (isCorrect) {
+            score += 100;
+            missions[type].done = true;
+            document.getElementById('ui-score').innerText = score;
+            showNotification(`Hebat! +100 Poin dari ${missions[type].name}`, true);
+            checkWin();
+        } else {
+            showNotification("Salah! Coba lagi ya.", false);
+        }
+    }
+
+    function checkWin() {
+        if (missions.kelas.done && missions.perpus.done && missions.kantin.done) {
+            setTimeout(() => {
+                state = 'WIN';
+                document.getElementById('modal-win').style.display = 'block';
+                document.getElementById('final-score').innerText = score;
+                document.getElementById('ui-bar').style.display = 'none';
+            }, 1000);
+        }
+    }
+
+    // Physics & Collision
+    function checkCollision(r1, r2) {
+        // R1 is player, R2 is object. R1 is centered on x,y. R2 is top-left x,y.
+        const pLeft = r1.x - r1.w/2;
+        const pRight = r1.x + r1.w/2;
+        const pTop = r1.y - r1.h/2;
+        const pBottom = r1.y + r1.h/2;
+        
+        const oLeft = r2.x;
+        const oRight = r2.x + r2.w;
+        const oTop = r2.y;
+        const oBottom = r2.y + r2.h;
+
+        return pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom;
+    }
+
+    function update() {
+        if (state !== 'PLAYING') return;
+
+        let dx = 0; let dy = 0;
+        if (keys.ArrowUp) dy -= player.speed;
+        if (keys.ArrowDown) dy += player.speed;
+        if (keys.ArrowLeft) dx -= player.speed;
+        if (keys.ArrowRight) dx += player.speed;
+
+        // Apply movement provisionally
+        let nextX = player.x + dx;
+        let nextY = player.y + dy;
+        
+        // Canvas Boundaries
+        nextX = Math.max(player.size/2, Math.min(canvas.width - player.size/2, nextX));
+        nextY = Math.max(player.size/2, Math.min(canvas.height - player.size/2, nextY));
+
+        const map = maps[currentRoom];
+        const hitBoxX = { x: nextX, y: player.y, w: player.size, h: player.size };
+        const hitBoxY = { x: player.x, y: nextY, w: player.size, h: player.size };
+
+        let collisionX = false;
+        let collisionY = false;
+
+        // Wall collisions
+        for (let wall of map.walls) {
+            if (checkCollision(hitBoxX, wall)) collisionX = true;
+            if (checkCollision(hitBoxY, wall)) collisionY = true;
+        }
+
+        if (!collisionX) player.x = nextX;
+        if (!collisionY) player.y = nextY;
+
+        // Door checking
+        const hitBoxFinal = { x: player.x, y: player.y, w: player.size, h: player.size };
+        for (let door of map.doors) {
+            if (checkCollision(hitBoxFinal, door)) {
+                changeRoom(door.target);
+                break;
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const map = maps[currentRoom];
+
+        // Draw Background
+        ctx.fillStyle = map.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Walls
+        for (let wall of map.walls) {
+            ctx.fillStyle = wall.color;
+            if (wall.isRound) {
+                ctx.beginPath();
+                ctx.arc(wall.x + wall.w/2, wall.y + wall.h/2, wall.w/2, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+            }
+        }
+
+        // Draw Doors
+        for (let door of map.doors) {
+            ctx.fillStyle = door.color;
+            ctx.fillRect(door.x, door.y, door.w, door.h);
+            ctx.fillStyle = 'white';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(door.label, door.x + door.w/2, door.y + (door.y < 100 ? door.h + 15 : -5));
+        }
+
+        // Draw Interactables
+        for (let obj of map.interacts) {
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(obj.emoji, obj.x + obj.w/2, obj.y + obj.h/2);
+            
+            // Interaction Hint
+            const hitBox = { x: player.x, y: player.y, w: player.size, h: player.size };
+            // Expand hitbox slightly for hint detection
+            const hintBox = { x: obj.x - 20, y: obj.y - 20, w: obj.w + 40, h: obj.h + 40 };
+            
+            if (checkCollision(hitBox, hintBox) && !missions[obj.type].done) {
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.fillRect(obj.x + obj.w/2 - 40, obj.y - 30, 80, 25);
+                ctx.fillStyle = 'white';
+                ctx.font = '12px Arial';
+                ctx.fillText('AKSI/SPASI', obj.x + obj.w/2, obj.y - 17);
+            }
+
+            if(missions[obj.type].done) {
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.arc(obj.x + obj.w, obj.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'white';
+                ctx.font = '12px Arial';
+                ctx.fillText('✓', obj.x + obj.w, obj.y);
+            }
+        }
+
+        // Draw Player
+        ctx.font = `${player.size}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(player.emoji, player.x, player.y);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+    
+    // Initial draw for background before start
+    draw();
+
+</script>
+
+</body>
+</html>
